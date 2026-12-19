@@ -4,6 +4,9 @@ Every release lists what is new, what was fixed and what changed. The same text 
 
 ## Unreleased
 
+
+**Fixed**
+- Moving a folder into or out of the Apps panel now also carries the records that pointed at something inside it: start-up (Run and RunOnce) entries, dock pins and custom dock icons, and Windows' per-program compatibility settings such as "run as administrator". Before, only a record pointing at the exact item that moved was updated, so closing and reopening CyberOptix could leave those records pointing at a path that no longer existed.
 **Changed**
 - The Dock page's **Add a program or shortcut...**, **Add a folder...** and **Find my software...** buttons now appear on every group that holds launcher icons (System controls, Software, Social/streaming/chat, AI platforms, Hardware software, Windows settings and Tools), not only three of them. Live information is left out because it holds live widgets, not launchers.
 

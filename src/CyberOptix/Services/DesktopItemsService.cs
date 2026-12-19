@@ -301,8 +301,20 @@ namespace CyberOptix.Services
         };
 
         /// <summary>
-        /// Something that pointed at a shortcut's old location now points at its new one: this user's start-up (Run and RunOnce) entries and the
-        /// dock's pinned list. Only an exact match on the old path is changed. Returns how many records were updated.
+        /// The new path for <paramref name="path"/> once <paramref name="oldPath"/> moved to <paramref name="newPath"/>: the same path when it is the
+        /// moved item itself, or, when a folder moved, the same place inside its new location. Null when it is neither.
+        /// </summary>
+        private static string? Rebase(string path, string oldPath, string newPath)
+        {
+            if (string.Equals(path, oldPath, StringComparison.OrdinalIgnoreCase)) return newPath;
+            var prefix = oldPath.TrimEnd('\\') + "\\";
+            return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? System.IO.Path.Combine(newPath, path.Substring(prefix.Length)) : null;
+        }
+
+        /// <summary>
+        /// Something that pointed at the old location now points at the new one: this user's start-up (Run and RunOnce) entries, the dock's pinned
+        /// list and custom icons, and the per-program compatibility settings (such as "run as administrator"), which Windows keys by the program's
+        /// path. When a folder moved, what pointed at a file inside it follows too. Returns how many records were updated.
         /// </summary>
         private static int UpdateReferences(string oldPath, string newPath)
         {
@@ -320,43 +332,80 @@ namespace CyberOptix.Services
                         var kind = key.GetValueKind(name);
                         if (kind != RegistryValueKind.String && kind != RegistryValueKind.ExpandString) continue;
 
-                        // The path is either wrapped in quotes, or it is the start of the text and runs to the end or to the first space-separated argument.
-                        string rest;
+                        // The program is either wrapped in quotes, or it is the start of the text and runs to the end, to the first
+                        // space-separated argument, or (inside a moved folder, where the path may hold spaces) to its ".exe".
+                        string exe, rest;
                         bool quoted;
                         int close = data.Length > 1 && data[0] == '"' ? data.IndexOf('"', 1) : -1;
                         if (close > 0)
                         {
                             quoted = true;
-                            if (!string.Equals(data.Substring(1, close - 1), oldPath, StringComparison.OrdinalIgnoreCase)) continue;
+                            exe = data.Substring(1, close - 1);
                             rest = data.Substring(close + 1);
                         }
                         else
                         {
                             quoted = false;
-                            bool starts = data.StartsWith(oldPath, StringComparison.OrdinalIgnoreCase)
-                                          && (data.Length == oldPath.Length || data[oldPath.Length] == ' ');
-                            if (!starts) continue;
-                            rest = data.Substring(oldPath.Length);
+                            if (data.StartsWith(oldPath, StringComparison.OrdinalIgnoreCase) && (data.Length == oldPath.Length || data[oldPath.Length] == ' '))
+                            {
+                                exe = oldPath;
+                            }
+                            else
+                            {
+                                var prefix = oldPath.TrimEnd('\\') + "\\";
+                                if (!data.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                                int dot = data.IndexOf(".exe", prefix.Length, StringComparison.OrdinalIgnoreCase);
+                                if (dot < 0) continue;
+                                exe = data.Substring(0, dot + 4);
+                            }
+                            rest = data.Substring(exe.Length);
                         }
 
-                        bool needQuotes = quoted || newPath.Contains(' ');
-                        key.SetValue(name, (needQuotes ? "\"" + newPath + "\"" : newPath) + rest, kind);
+                        var moved = Rebase(exe, oldPath, newPath);
+                        if (moved == null) continue;
+                        bool needQuotes = quoted || moved.Contains(' ');
+                        key.SetValue(name, (needQuotes ? "\"" + moved + "\"" : moved) + rest, kind);
                         changed++;
                     }
                 }
                 catch { }
             }
 
+            // Windows keeps "run as administrator" and compatibility modes per program, as a value named by the program's full path.
             try
             {
-                var pins = Models.AppSettings.Current.DockPinned;
-                for (int i = 0; i < pins.Count; i++)
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers", writable: true);
+                if (key != null)
+                    foreach (var name in key.GetValueNames())
+                    {
+                        var moved = Rebase(name, oldPath, newPath);
+                        if (moved == null || key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string data) continue;
+                        key.SetValue(moved, data, key.GetValueKind(name));
+                        key.DeleteValue(name, throwOnMissingValue: false);
+                        changed++;
+                    }
+            }
+            catch { }
+
+            try
+            {
+                int before = changed;
+                var settings = Models.AppSettings.Current;
+                for (int i = 0; i < settings.DockPinned.Count; i++)
                 {
-                    if (!string.Equals(pins[i], oldPath, StringComparison.OrdinalIgnoreCase)) continue;
-                    pins[i] = newPath;
+                    var moved = Rebase(settings.DockPinned[i], oldPath, newPath);
+                    if (moved == null) continue;
+                    settings.DockPinned[i] = moved;
                     changed++;
                 }
-                if (changed > 0) Models.AppSettings.Save();
+                foreach (var app in settings.CustomDockApps)
+                {
+                    var moved = Rebase(app.Path, oldPath, newPath);
+                    if (moved == null) continue;
+                    app.Path = moved;
+                    changed++;
+                }
+                if (changed > before) Models.AppSettings.Save();
             }
             catch { }
 
