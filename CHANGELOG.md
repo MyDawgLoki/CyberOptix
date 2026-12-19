@@ -2,7 +2,7 @@
 
 Every release lists what is new, what was fixed and what changed. The same text is in the release notes on GitHub.
 
-## Unreleased
+## v1.0.7
 
 **Fixed**
 - Moving a folder into or out of the Apps panel now also carries the records that pointed at something inside it: start-up (Run and RunOnce) entries, dock pins and custom dock icons, and Windows' per-program compatibility settings such as "run as administrator". Before, only a record pointing at the exact item that moved was updated, so closing and reopening CyberOptix could leave those records pointing at a path that no longer existed.
