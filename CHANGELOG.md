@@ -2,6 +2,11 @@
 
 Every release lists what is new, what was fixed and what changed. The same text is in the release notes on GitHub.
 
+## Unreleased
+
+**Changed**
+- The Dock page's **Add a program or shortcut...**, **Add a folder...** and **Find my software...** buttons now appear on every group that holds launcher icons (System controls, Software, Social/streaming/chat, AI platforms, Hardware software, Windows settings and Tools), not only three of them. Live information is left out because it holds live widgets, not launchers.
+
 ## v1.0.6
 
 **New**

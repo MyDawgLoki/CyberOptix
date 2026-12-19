@@ -270,7 +270,8 @@ namespace CyberOptix.Pages
                     stack.Children.Add(row);
                 }
 
-                if (group is DockWidgetCatalog.SystemControls or DockWidgetCatalog.Software or DockWidgetCatalog.Hardware)
+                // every group that holds launcher icons (all but the live widgets) can take programs, folders and the installed-software picker
+                if (group != DockWidgetCatalog.Live)
                 {
                     stack.Children.Add(new Border { Style = (Style)FindResource("Divider") });
                     var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 12, 16, 12) };
@@ -281,12 +282,9 @@ namespace CyberOptix.Pages
                     addFolder.Click += (_, _) => AddFolderClicked(addGroup);
                     buttons.Children.Add(add);
                     buttons.Children.Add(addFolder);
-                    if (group is DockWidgetCatalog.Software or DockWidgetCatalog.Hardware)
-                    {
-                        var find = new Button { Content = "Find my software...", Margin = new Thickness(10, 0, 0, 0), ToolTip = "Looks through your Start menu for the programs installed on this PC and lets you pick which ones become icons here." };
-                        find.Click += (_, _) => FindSoftwareClicked(addGroup);
-                        buttons.Children.Add(find);
-                    }
+                    var find = new Button { Content = "Find my software...", Margin = new Thickness(10, 0, 0, 0), ToolTip = "Looks through your Start menu for the programs installed on this PC and lets you pick which ones become icons here." };
+                    find.Click += (_, _) => FindSoftwareClicked(addGroup);
+                    buttons.Children.Add(find);
                     stack.Children.Add(buttons);
                 }
                 panelExtras.Children.Add(new Border { Style = (Style)FindResource("Card"), Child = stack });
